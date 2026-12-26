@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seals Agent Desktop</title>
+<meta name="claude:search" content="An icon desktop for an offline LLM agent pipeline. Open agent icons to route a task, check code, approve it, and inspect a hash-chained ledger. Retro program-manager style; a browser simulation with no model attached.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--desk:#35507a;--face:#e4e1d6;--ink:#171a21;--field:#fff;--bar:#7c2d3c;--hi:#f2b63d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--desk:#141d2e;--face:#2b2f38;--ink:#ecebe6;--field:#1b1e25;color-scheme:dark}}
+:root[data-theme=dark]{--desk:#141d2e;--face:#2b2f38;--ink:#ecebe6;--field:#1b1e25;color-scheme:dark}
+*{box-sizing:inherit}body{margin:0;min-height:100vh;background:var(--desk);color:var(--ink);font:15px/1.45 system-ui,sans-serif;padding:12px}
+main{max-width:760px;margin:auto}.win{background:var(--face);border:2px solid var(--ink);box-shadow:4px 4px 0 #0006;margin-bottom:14px}
+.bar{background:var(--bar);color:#fff;padding:6px 10px;font-weight:700}.body{padding:10px}
+#icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+#icons button{background:none;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
+#icons b{width:46px;height:46px;display:grid;place-items:center;background:var(--field);border:2px solid var(--ink);font-size:22px;box-shadow:3px 3px 0 var(--bar)}
+#icons [aria-pressed=true]{border-color:var(--hi)}
+button,input,select,textarea{font:inherit;color:var(--ink)}button{cursor:pointer;background:var(--face);border:2px solid var(--ink);padding:5px 10px}
+:focus-visible{outline:3px solid var(--hi)}input,select,textarea{width:100%;background:var(--field);border:2px solid var(--ink);padding:5px;margin:2px 0 8px}
+pre{background:var(--field);border:1px solid var(--ink);padding:8px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:12px}
+</style></head><body><main>
+<section class="win"><div class="bar">Agent Manager</div><div class="body" id="icons"></div></section>
+<section class="win"><div class="bar" id="title"></div><div class="body" id="view" aria-live="polite"></div></section>
+</main><script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ledger=[],queue=Promise.resolve(),task=null,facts=[],ns={active:'A',A:'1.0',B:'1.0',probation:0},cur='run',msg='';
+const canon=o=>JSON.stringify(o,Object.keys(o).sort());
+async function sha(s){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function log(event,detail){return queue=queue.then(async()=>{const r={index:ledger.length,prev:ledger.at(-1)?.hash||'0'.repeat(64),time:new Date().toISOString(),event,detail};r.hash=await sha(canon(r));ledger.push(r)})}
+// Router: rules from genius-brain route_task. Token profiles are assumed values.
+const MAXTOK={low:1024,high:4096,max:8192};
+function route(risk,budget){let g='high',why='default high';
+if(['security','policy','cross_repo_refactor'].includes(risk)){g='max';why=risk+' requires max'}
+else if(['extraction','formatting'].includes(risk)&&budget<4000){g='low';why='light task, tight budget'}
+else if(risk==='reasoning'&&budget<4000){g='low';why='reasoning, tight budget'}
+return{gear:g,why,tokens:Math.min(MAXTOK[g],budget)}}
+// Gate: a text screen only. It is NOT a sandbox.
+const BAD=[/os\s*\.\s*(system|popen)/,/subprocess/,/\beval\s*\(/,/\bexec\s*\(/,/__import__/,/rm\s+-rf/,/\bsocket\b/,/curl\s/];
+const APPS={
+run:['▶','Brain-L','Run a task',()=>`<label>Goal<input id="goal" value="${esc(task?.goal??'Hash a string with SHA-256')}"></label>
+<label>Risk class<select id="risk">${['reasoning','security','policy','cross_repo_refactor','extraction','formatting'].map(x=>`<option ${task?.risk===x?'selected':''}>${x}</option>`).join('')}</select></label>
+<label>Token budget<input id="budget" type="number" value="${task?.budget??4096}" min="1"></label>
+<label>Candidate code (paste your local model's output)<textarea id="code" rows="5">${esc(task?.code??'import hashlib\ndef digest(s):\n    return hashlib.sha256(s.encode()).hexdigest()')}</textarea></label><button data-a="submit">Submit to gate</button>`],
+approve:['✔','Brain-C','Approve or reject',()=>task&&task.state==='pending'?`<p>${esc(task.goal)} (gear ${task.gear})</p><pre>${esc(task.code)}</pre><button data-a="yes">Approve</button> <button data-a="no">Reject</button>`:'<p>Nothing waiting. Submit a task in Brain-L.</p>'],
+router:['⚙','Router','genius-brain advice',()=>task?`<pre>gear: ${task.gear}\nmax_tokens: ${task.tokens}\nwhy: ${esc(task.why)}\nescalations: ${task.esc}</pre>`:'<p>No route yet. Submit a task in Brain-L.</p>'],
+memory:['❖','5-Senses','Facts with truth status',()=>`<label>New fact<input id="fact"></label><button data-a="add">Add as CANDIDATE</button>
+${facts.map((f,i)=>`<p>${esc(f.t)} <strong>${f.s}</strong> ${f.s==='CANDIDATE'?`<button data-a="val" data-i="${i}">Mark validated</button>`:''}</p>`).join('')}
+<p>Usable as context: ${facts.filter(f=>f.s==='VALIDATED').length} of ${facts.length}</p>`],
+ledger:['⛓','Ledger','Hash chain',()=>`<button data-a="verify">Verify chain</button> <button data-a="tamper">Tamper test</button><pre>${ledger.map(r=>`${r.index} ${r.hash.slice(0,10)} ${esc(r.event)}: ${esc(r.detail)}`).join('\n')||'Empty'}</pre>`],
+north:['★','Northstar','A/B updates',()=>`<pre>active slot: ${ns.active}\nslot A: ${ns.A}\nslot B: ${ns.B}\nprobation boots left: ${ns.probation}</pre>
+<button data-a="update">Update</button> <button data-a="boot">Healthy boot</button> <button data-a="fail">Failed boot</button>`]};
+function draw(){$('icons').innerHTML=Object.entries(APPS).map(([k,a])=>`<button data-app="${k}" aria-pressed="${k===cur}"><b aria-hidden="true">${a[0]}</b>${a[1]}</button>`).join('');
+$('title').textContent=APPS[cur][1]+': '+APPS[cur][2];$('view').innerHTML=APPS[cur][3]()+(msg?`<p role="status"><strong>${esc(msg)}</strong></p>`:'')}
+let busy=false;
+async function act(a,i){const other=ns.active==='A'?'B':'A';
+if(a==='submit'){const goal=$('goal').value,code=$('code').value,risk=$('risk').value,budget=Math.max(1,+$('budget').value||1);
+ const again=task&&task.goal===goal&&task.state==='rejected';
+ if(again&&task.esc>=3){msg='Halted after 3 escalations. Change the goal to start over.';return}
+ let r=route(risk,budget),n=0;
+ if(again){n=task.esc+1;r.gear=task.gear==='low'?'high':'max';r.tokens=Math.min(MAXTOK[r.gear],budget);r.why='escalated after rejection'}
+ task={goal,code,risk,budget,...r,esc:n};await log('route_advice',`${r.gear}: ${r.why}`);
+ const hit=BAD.find(p=>p.test(code));task.state=hit||!code.trim()?'rejected':'pending';
+ await log('gate',`${task.state==='pending'?'PASS':'REJECT'} code ${(await sha(code)).slice(0,12)}`);
+ msg=task.state==='pending'?'Passed the screen. Open Brain-C to decide.':'Rejected by the gate: '+(hit?'forbidden pattern '+hit.source:'no code')}
+if(a==='yes'||a==='no'){task.state=a==='yes'?'approved':'rejected';await log('approval',task.state);msg='Task '+task.state+'.'}
+if(a==='add'&&$('fact').value.trim()){facts.push({t:$('fact').value.trim(),s:'CANDIDATE'});await log('fact','candidate added')}
+if(a==='val'){facts[i].s='VALIDATED';await log('fact','validated by user')}
+if(a==='verify'||a==='tamper'){const c=ledger.map(r=>({...r}));if(a==='tamper'&&c[0])c[0].detail+='x';let p='0'.repeat(64),bad=-1;
+ for(const r of c){const{hash,...body}=r;if(body.prev!==p||await sha(canon(body))!==hash){bad=r.index;break}p=hash}
+ msg=!c.length?'Ledger is empty.':bad<0?'Chain verified.':'Chain broken at record '+bad+(a==='tamper'?' (test copy only; real ledger unchanged).':'.')}
+if(a==='update'){if(ns.probation){msg='Finish probation first.';return}ns[other]=(+ns[ns.active]+0.1).toFixed(1);ns.active=other;ns.probation=2;await log('update','booting slot '+other)}
+if(a==='boot'){if(!ns.probation){msg='No update on probation.';return}ns.probation--;await log('boot','healthy');msg=ns.probation?'One more healthy boot to commit.':'Update committed.'}
+if(a==='fail'){if(!ns.probation){msg='No update on probation to roll back.';return}ns.active=other;ns.probation=0;await log('rollback','to slot '+other);msg='Rolled back to slot '+other+'.'}}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||busy)return;
+if(b.dataset.app){cur=b.dataset.app;msg='';draw();return}
+busy=true;msg='';try{await act(b.dataset.a,b.dataset.i)}catch(x){msg='Action failed: '+x.message}busy=false;draw()});
+draw();
+</script></body></html>

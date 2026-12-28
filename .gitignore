@@ -1,0 +1,7 @@
+__pycache__/
+VERIFY.md
+qemu/out/
+northstar/build/
+*.o
+mymodular/mymodular
+slotwriter/nsmark

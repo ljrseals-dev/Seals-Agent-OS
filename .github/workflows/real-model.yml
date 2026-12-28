@@ -1,0 +1,39 @@
+name: real-model
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  real-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Start the model server
+        run: |
+          docker run -d --name llm -p 127.0.0.1:8080:8080 ghcr.io/ggml-org/llama.cpp:server \
+            -hf Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M --host 0.0.0.0 --port 8080
+          for i in $(seq 120); do curl -sf http://127.0.0.1:8080/health && exit 0; sleep 5; done
+          docker logs llm; exit 1
+      - name: Model writes code, sandbox runs it
+        run: |
+          cat > e2e.py <<'PY'
+          import os, sys, agentos as A
+          # Automatic approval is only for this throwaway machine.
+          assert os.environ.get("CI") == "true"
+          report = open(os.environ.get("GITHUB_STEP_SUMMARY", "summary.md"), "a")
+          for attempt in (1, 2, 3):
+              try:
+                  A.generate("Print only the result of 6 times 7.", "reasoning", 1024)
+                  if A.TASK["state"] == "pending":
+                      A.act("approve", {"sha": A.TASK["sha"]})
+                  result = A.TASK["note"]
+              except Exception as e:
+                  result = f"error: {e}"
+              report.write(f"### Attempt {attempt}\n~~~\n{A.TASK.get('code','')[:800]}\n---\n{result[:800]}\n~~~\n")
+              if result.split("\n")[:2] == ["exit 0", "42"] and A.verify():
+                  print("PASS"); sys.exit(0)
+          print("FAIL"); sys.exit(1)
+          PY
+          python3 e2e.py

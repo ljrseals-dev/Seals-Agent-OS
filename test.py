@@ -18,3 +18,9 @@ assert post("approve",{"sha":"wrong"})["error"]
 r=post("approve",{"sha":r["task"]["sha"]}); print("run:",r["error"] or r["task"]["note"]); assert r["ok"]
 open(A.LEDGER,"a").write('{"prev":"x","hash":"y"}\n'); assert not A.verify()
 print("tests passed")
+# bundle path, with the sandbox stubbed
+A.sandbox=lambda c:"exit 0\n42\n"; A.sandbox_command=lambda:["stub"]; A.canary.run=lambda s,b:(True,"stub")
+open(A.LEDGER,"w").close()
+r=post("generate",{"goal":"multiply","risk":"reasoning","budget":4096}); r=post("approve",{"sha":r["task"]["sha"]})
+assert not r["error"] and len(os.listdir(os.path.join(A.DATA,"reproduce")))==1
+print("bundle test passed")

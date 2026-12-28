@@ -1,0 +1,16 @@
+name: verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap qemu-system-x86 ovmf mtools openssl
+      # Ubuntu 24.04 blocks unprivileged user namespaces; allow them on this throwaway runner only
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: REQUIRE_ALL=1 sh verify.sh
+      - if: always()
+        run: cat VERIFY.md >> "$GITHUB_STEP_SUMMARY"

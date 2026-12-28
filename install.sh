@@ -3,10 +3,19 @@
 set -eu
 cd "$(dirname "$0")"
 sudo apt-get update
-sudo apt-get install -y python3 bubblewrap build-essential
+sudo apt-get install -y python3 bubblewrap build-essential openssl
 command -v chromium >/dev/null || command -v chromium-browser >/dev/null || sudo apt-get install -y chromium || sudo apt-get install -y chromium-browser
 make -C northstar build/northstar
 python3 test.py
+python3 test_canary.py
+python3 test_tui.py
+python3 test_data.py
+make -C mymodular
+python3 test_myc.py
+python3 canary.py
+sh slotwriter/test.sh
+sh slotwriter/test_update.sh
+sh northstar/tests/test_boot_args.sh
 mkdir -p "$HOME/.config/autostart"
 printf '[Desktop Entry]\nType=Application\nName=Seals Agent Desktop\nExec="%s/start.sh"\n' "$PWD" > "$HOME/.config/autostart/seals-agentos.desktop"
 echo "Installed. Start with: MODEL=/path/to/model.gguf ./start.sh"

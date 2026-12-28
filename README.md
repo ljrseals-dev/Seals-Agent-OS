@@ -45,9 +45,18 @@ python3 canary.py
 ```python
 from pathlib import Path
 from control_plane import ProjectCanaryControlPlane
-# construct plane with canary script + ledger path + trusted root key
-pid = plane.request_agent(Path("policies/default.json"), ["python3", "-c", "print(42)"])
+# Construct plane with canary script + ledger path + trusted root key.
+# Review the exact command and policy before setting approved=True.
+pid = plane.request_agent(
+    Path("policies/default.json"),
+    ["python3", "-c", "print(42)"],
+    approved=True,
+)
 ```
+
+The control-plane approval flag is an explicit caller assertion, not a cryptographic,
+command-bound approval token. The current desktop approval flow remains intact; this
+hardening applies to the separate control-plane API.
 
 ### Verify a slot before boot
 
@@ -82,7 +91,9 @@ payload = plane.anchor_now()
 ## Limits (still true)
 
 - Bubblewrap is weaker isolation than a VM; the canary does not test kernel escapes.
-- Full TUF production use should eventually delegate to `python-tuf` Updater; the included gate is intentionally minimal and testable.
+- This is a minimal TUF-like verifier, not a complete TUF implementation: all roles currently use the same pinned Ed25519 key, and root rotation, delegated role thresholds, and metadata hash/length links are not implemented. Production use should delegate to `python-tuf` Updater.
+- Approval is a Boolean API assertion, not a one-time signed approval bound to command/code/policy hashes.
+- Rollback state is persisted using atomic replacement, but fsync durability, corruption recovery, and concurrent-writer locking are not yet implemented.
 - External anchoring is a publish step only; inclusion proofs for individual events remain local.
 
 ## License

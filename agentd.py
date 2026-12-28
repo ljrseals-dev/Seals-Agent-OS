@@ -37,7 +37,7 @@ class AgentDaemon:
         master, slave = pty.openpty()
         bwrap_cmd = [
             self.bwrap_bin,
-            "--unshare-all", "--die-with-parent",
+            "--unshare-all", "--die-with-parent", "--clearenv",
             "--ro-bind", "/usr", "/usr",
             "--ro-bind", "/lib", "/lib",
             "--ro-bind", "/lib64", "/lib64",

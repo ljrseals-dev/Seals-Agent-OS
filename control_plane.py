@@ -11,7 +11,10 @@ class ProjectCanaryControlPlane:
         self.gate = CanaryGate(canary_script)
         self.daemon = AgentDaemon(self.gate)
         self.ledger = Ledger(ledger_path)
-        self.tuf = TufGate(trusted_root_pubkey)
+        self.tuf = TufGate(
+            trusted_root_pubkey,
+            Path(ledger_path).with_suffix(".versions"),
+        )
 
     def request_update(self, image: Path, metadata_dir: Path) -> bool:
         ok, reason = self.tuf.verify_slot(image, metadata_dir)
@@ -19,12 +22,23 @@ class ProjectCanaryControlPlane:
                             "ok": ok, "reason": reason})
         return ok
 
-    def request_agent(self, policy_path: Path, command: list[str]) -> int:
+    def request_agent(
+        self, policy_path: Path, command: list[str], approved: bool = False
+    ) -> int:
         policy = AgentPolicy.load(policy_path)
         ok, reason = policy.validate_command(command)
         if not ok:
-            self.ledger.append({"kind": "policy_denied", "reason": reason})
+            self.ledger.append({"kind": "policy_denied", "reason": reason,
+                                "command": command})
             raise PermissionError(reason)
+
+        if policy.requires_approval and not approved:
+            self.ledger.append({
+                "kind": "policy_denied",
+                "reason": "approval required",
+                "command": command,
+            })
+            raise PermissionError("approval required")
 
         rec = self.daemon.spawn(policy_path, command)
         self.ledger.append({"kind": "agent_spawned", "pid": rec.pid,
